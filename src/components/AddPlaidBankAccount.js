@@ -85,6 +85,9 @@ const propTypes = {
     /** Should we require a password to create a bank account? */
     isPasswordRequired: PropTypes.bool,
 
+    /** Are we adding a withdrawal account? */
+    allowDebit: PropTypes.bool,
+
     ...withLocalizePropTypes,
 };
 
@@ -92,6 +95,7 @@ const defaultProps = {
     plaidLinkToken: '',
     plaidBankAccounts: {
         loading: false,
+        error: '',
     },
     onExitPlaid: () => {},
     onSubmit: () => {},
@@ -99,6 +103,7 @@ const defaultProps = {
     receivedRedirectURI: null,
     plaidLinkOAuthToken: '',
     isPasswordRequired: false,
+    allowDebit: false,
 };
 
 class AddPlaidBankAccount extends React.Component {
@@ -130,7 +135,7 @@ class AddPlaidBankAccount extends React.Component {
         }
 
         BankAccounts.clearPlaidBankAccountsAndToken();
-        BankAccounts.fetchPlaidLinkToken();
+        BankAccounts.openPlaidBankLogin(this.props.allowDebit);
     }
 
     componentWillUnmount() {
@@ -208,12 +213,17 @@ class AddPlaidBankAccount extends React.Component {
                         <ActivityIndicator color={themeColors.spinner} size="large" />
                     </View>
                 )}
+                {this.props.plaidBankAccounts.error ? (
+                    <Text style={[styles.formError, styles.mh5]}>
+                        {this.props.plaidBankAccounts.error}
+                    </Text>
+                ) : null}
                 {token && (
                     <PlaidLink
                         token={token}
                         onSuccess={({publicToken, metadata}) => {
                             Log.info('[PlaidLink] Success!');
-                            BankAccounts.fetchPlaidBankAccounts(publicToken, metadata.institution.name);
+                            BankAccounts.openPlaidBankAccountSelector(publicToken, metadata.institution.name, this.props.allowDebit);
                             this.setState({institution: metadata.institution});
                         }}
                         onError={(error) => {
