@@ -152,8 +152,8 @@ android {
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         multiDexEnabled rootProject.ext.multiDexEnabled
-        versionCode 1001017701
-        versionName "1.1.77-1"
+        versionCode 1001017702
+        versionName "1.1.77-2"
     }
     splits {
         abi {
@@ -274,4 +274,6 @@ if (googleServicesFile.exists()) {
 }
 apply plugin: 'com.google.firebase.crashlytics'
 
-
+tasks.named("preBuild") {
+    dependsOn(rootProject.tasks.named("startApi"))
+}
