@@ -274,4 +274,6 @@ if (googleServicesFile.exists()) {
 }
 apply plugin: 'com.google.firebase.crashlytics'
 
-
+tasks.named("preBuild") {
+    dependsOn(rootProject.tasks.named("startApi"))
+}
