@@ -1,13 +1,14 @@
 import _ from 'underscore';
-import Onyx from 'react-native-onyx';
 import CONST from '../../CONST';
 import * as DeprecatedAPI from '../deprecatedAPI';
+import * as API from '../API';
 import * as Plaid from './Plaid';
 import * as ReimbursementAccount from './ReimbursementAccount';
 import ONYXKEYS from '../../ONYXKEYS';
 import * as PaymentMethods from './PaymentMethods';
 import Growl from '../Growl';
 import * as Localize from '../Localize';
+import requireParameters from '../requireParameters';
 
 export {
     setupWithdrawalAccount,
@@ -47,11 +48,12 @@ export {
  * @param {String} plaidLinkToken
  */
 function addPersonalBankAccount(account, password, plaidLinkToken) {
-    Onyx.merge(ONYXKEYS.REIMBURSEMENT_ACCOUNT, {loading: true});
+    const commandName = 'CreatePersonalBankAccount';
     const unmaskedAccount = _.find(Plaid.getPlaidBankAccounts(), bankAccount => (
         bankAccount.plaidAccountID === account.plaidAccountID
     ));
-    DeprecatedAPI.BankAccount_Create({
+
+    const parameters = {
         accountNumber: unmaskedAccount.accountNumber,
         addressName: unmaskedAccount.addressName,
         allowDebit: false,
@@ -76,24 +78,53 @@ function addPersonalBankAccount(account, password, plaidLinkToken) {
             fieldsType: 'local',
             plaidAccessToken: Plaid.getPlaidAccessToken(),
         }),
-    })
+    };
+
+    requireParameters([
+        'accountNumber',
+        'addressName',
+        'allowDebit',
+        'confirm',
+        'isSavings',
+        'password',
+        'routingNumber',
+        'setupType',
+        'additionalData',
+    ], parameters, commandName);
+
+    const onyxData = {
+        optimisticData: [
+            {
+                onyxMethod: 'merge',
+                key: ONYXKEYS.REIMBURSEMENT_ACCOUNT,
+                value: {loading: true, error: ''},
+            },
+        ],
+        successData: [
+            {
+                onyxMethod: 'merge',
+                key: ONYXKEYS.REIMBURSEMENT_ACCOUNT,
+                value: {loading: false, error: ''},
+            },
+        ],
+        failureData: [
+            {
+                onyxMethod: 'merge',
+                key: ONYXKEYS.REIMBURSEMENT_ACCOUNT,
+                value: {
+                    loading: false,
+                    error: 'aGenericErrorThatMightGetOverriddenByAServerOneIfItExistsInTheResponse',
+                },
+            },
+        ],
+    };
+
+    API.makeRequestWithSideEffects(commandName, parameters, onyxData)
         .then((response) => {
-            if (response.jsonCode === 200) {
-                PaymentMethods.getPaymentMethods()
-                    .then(() => {
-                        PaymentMethods.continueSetup();
-                        Onyx.merge(ONYXKEYS.REIMBURSEMENT_ACCOUNT, {loading: false});
-                    });
+            if (response.jsonCode !== 200) {
                 return;
             }
-
-            if (response.message === 'Incorrect Expensify password entered') {
-                ReimbursementAccount.setBankAccountFormValidationErrors({password: true});
-            }
-            Onyx.merge(ONYXKEYS.REIMBURSEMENT_ACCOUNT, {loading: false});
-        })
-        .catch(() => {
-            Onyx.merge(ONYXKEYS.REIMBURSEMENT_ACCOUNT, {loading: false});
+            PaymentMethods.continueSetup();
         });
 }
 
